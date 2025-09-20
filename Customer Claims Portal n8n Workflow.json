@@ -1,0 +1,704 @@
+{
+  "name": "Customer Claims Portal",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "start-claim",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-start",
+      "name": "Start Claims Workflow",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        144,
+        240
+      ],
+      "webhookId": "77bfcc9d-2a44-47a7-96be-000652d6ae7d",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"resumeURL\": \"{{ $execution.resumeUrl }}\"\n}",
+        "options": {}
+      },
+      "id": "respond-start",
+      "name": "Respond with Resume URL",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        384,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "options": {
+          "binaryData": true,
+          "binaryPropertyName": "data"
+        }
+      },
+      "id": "wait-invoice",
+      "name": "Wait for Invoice Upload",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        624,
+        240
+      ],
+      "webhookId": "4573fd78-8fbb-4211-8df7-da0767a03d81"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawOutput = $input.first().json.output;\nlet parsed = {};\n\ntry {\n  parsed = JSON.parse(rawOutput);\n} catch (err) {\n  throw new Error('Invalid JSON input: ' + err.message);\n}\n\n// Normalize products to array\nif (typeof parsed.products === 'string') {\n  parsed.products = parsed.products.split(',').map(p => p.trim());\n}\n\n// Append resume URL\nparsed.resumeURL = $execution.resumeUrl;\n\nreturn [{ json: parsed }];\n"
+      },
+      "id": "code-format-products",
+      "name": "Format Products Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "id": "respond-products",
+      "name": "Send Products to UI",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        144,
+        784
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "wait-product-selection",
+      "name": "Wait for Product Selection",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        336,
+        784
+      ],
+      "webhookId": "86048874-6105-405e-929b-17f1a5c7370f"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the AI Agent output\nconst inputData = $input.first().json;\n\nconsole.log('AI Agent full response:', inputData);\n\n// Extract the issues array from the nested output structure\nconst issues = inputData.output.issues || [];\n\nconsole.log('Extracted issues:', issues);\nconsole.log('Issues count:', issues.length);\n\nconst selectedProduct = inputData.output.selectedProduct || \"N/A\";\nconst supportType = inputData.output.supportType || \"N/A\";\n\n// Return the simple structure your UI expects\nreturn [{\n    json: {\n        issues: issues,\n        selectedProduct: selectedProduct,\n        supportType: supportType,\n        resumeURL: $execution.resumeUrl\n    }\n}];\n\n"
+      },
+      "id": "code-format-support",
+      "name": "Format Support Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        128,
+        976
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "id": "respond-support",
+      "name": "Send Support Options to UI",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        336,
+        992
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "wait-issue-description",
+      "name": "Wait for Issue Description",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        592,
+        1008
+      ],
+      "webhookId": "5a1705d3-8c74-4046-a673-ba285a18c07a"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get AI Agent2 output\n  const inputData = $input.first().json;\n\n  console.log('AI Agent2 response:', inputData);\n\n  // Extract troubleshooting data from the nested output structure\n  const troubleshootingSteps = inputData.output.troubleshootingSteps || [];\n  const contactInfo = inputData.output.contactInfo || \"For further assistance, contact support@company.com\";\n\n  // Get the selected issues from previous step\n  const selectedIssues = inputData.output.selectedIssues || [];\n\n  console.log('Extracted troubleshooting steps:', troubleshootingSteps);\n\n  return [{\n      json: {\n          troubleshootingSteps: troubleshootingSteps,\n          contactInfo: contactInfo,\n          selectedIssues: selectedIssues,\n          showEmailForm: true,  // Tell UI to show email form\n          resumeURL: $execution.resumeUrl\n      }\n  }];"
+      },
+      "id": "code-format-troubleshooting",
+      "name": "Format Troubleshooting Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "id": "respond-troubleshooting",
+      "name": "Send Troubleshooting to UI",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        608,
+        1200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "wait-email",
+      "name": "Wait for Email Address",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        144,
+        1472
+      ],
+      "webhookId": "c6114f2d-cb80-43cf-975b-2d3931be74b1"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "subject": "=New Claim Details",
+        "message": "=Message:\nNew Claim Details:\n\n  Product: {{$node[\"Send Support Options to UI\"].json.selectedProduct}}\n  Support Type: {{$node[\"Wait for Issue Description\"].json.body.supportType}}\n\n  Issues:\n  {{$node[\"Wait for Issue Description\"].json.body.selectedIssues}}\n\n  Troubleshooting suggestions:\n  {{$node[\"Format Troubleshooting Response\"].json.troubleshootingSteps}}\n\n  This email was sent automatically with n8n\n  https://n8n.io\n",
+        "toList": [
+          "={{$json.body.email}}"
+        ],
+        "additionalFields": {}
+      },
+      "id": "gmail-send",
+      "name": "Send Summary Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "position": [
+        384,
+        1472
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "E2Z9OI6lNSeC7Dbg",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "GPT-4O"
+        },
+        "text": "Pull struct data from the invoice like:  \nSupplier name\nInvoice number\nProduct(s) purchased\nTotal ammount",
+        "inputType": "base64",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        144,
+        464
+      ],
+      "id": "747fd152-0c2f-4778-b5ee-6ec6eb472dc1",
+      "name": "Analyze image",
+      "credentials": {
+        "openAiApi": {
+          "id": "q2jgB8wLT1cVGUhQ",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{$json.content}}",
+        "options": {
+          "systemMessage": "Instructions\n\n1. Generate a summary of the invoice contents in 2 sentences.\n2. List the products (do not include warranty line items)\n\nOutput JSON\n\n{\nsummary: 2 sentences\nproducts: product 1, product 2\n}\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        304,
+        464
+      ],
+      "id": "09c41f36-a682-48b4-a67d-98869763d3f3",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        288,
+        640
+      ],
+      "id": "a39bc64b-25a8-46a9-94ce-dc3f4a3f76c0",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "q2jgB8wLT1cVGUhQ",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Selected Product: {{$json.body.selectedProduct}}\n  Support Type: {{$json.body.supportType}}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a customer support assistant. You MUST respond with ONLY valid JSON in exactly this format:\n\n  {\n    \"issues\": [\"issue1\", \"issue2\", \"issue3\", \"issue4\", \"issue5\"],\n    \"selectedProduct\": \"product name\",\n    \"supportType\": \"support type\"\n  }\n\n  Generate exactly 5 specific issues for MacBook Pro + General Question:\n  - Setup and configuration questions\n  - Feature usage questions\n  - Compatibility questions\n  - Performance optimization tips\n  - Software update questions\n\n  Return ONLY the JSON, no other text."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        512,
+        752
+      ],
+      "id": "87299bcc-c703-4f71-84ef-51b545124376",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        512,
+        896
+      ],
+      "id": "1311cf6b-9f43-4842-b92b-8789e239c201",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "q2jgB8wLT1cVGUhQ",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Selected Issues: {{$json.body.selectedIssues}}\nProduct: {{$node[\"Send Support Options to UI\"].json.selectedProduct}}\nSupport Type: {{$json.body.supportType}}\n\nGenerate troubleshooting steps for these issues.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a technical support specialist. Generate detailed troubleshooting steps and next actions for the customer's selected issues.\n\n  For the provided issues, respond with ONLY valid JSON in exactly this format:\n\n  {\n    \"troubleshootingSteps\": [\n      \"Step 1: Detailed instruction...\",\n      \"Step 2: Detailed instruction...\",\n      \"Step 3: Detailed instruction...\",\n      \"Step 4: Detailed instruction...\"\n    ],\n    \"contactInfo\": \"For further assistance, contact support at support@company.com or call 1-800-SUPPORT\"\n  }\n\n  Provide 4-6 specific, actionable troubleshooting steps for MacBook Pro issues like:\n  - Setup and configuration problems\n  - Performance optimization\n  - Compatibility issues\n  - Feature usage questions\n  - Software update problems\n\n  Return ONLY the JSON, no other text."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        144,
+        1200
+      ],
+      "id": "4cbd7001-58f8-434e-869f-3fd799934f40",
+      "name": "AI Agent2"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        144,
+        1344
+      ],
+      "id": "bfe32fac-7414-4e97-8d02-2a325c58cc0e",
+      "name": "OpenAI Chat Model2",
+      "credentials": {
+        "openAiApi": {
+          "id": "q2jgB8wLT1cVGUhQ",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n    \"issues\": [\"issue1\", \"issue2\", \"issue3\", \"issue4\", \"issue5\"],\n    \"selectedProduct\": \"product name\",\n    \"supportType\": \"support type\"\n  }"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        784,
+        928
+      ],
+      "id": "52e5f816-c420-45e7-8f3a-ee1aadce7dd2",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": " {\n    \"troubleshootingSteps\": [\n      \"Step 1: Detailed instruction...\",\n      \"Step 2: Detailed instruction...\",\n      \"Step 3: Detailed instruction...\",\n      \"Step 4: Detailed instruction...\"\n    ],\n    \"contactInfo\": \"For further assistance, contact support at support@company.com or call 1-800-SUPPORT\"\n  }"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        320,
+        1376
+      ],
+      "id": "4dfd27e9-afa1-4c66-9193-1911c1d6a241",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \n\"status\": \"completed\",\n\"message\": \"Email sent successfully\"\n\n\n}",
+        "options": {}
+      },
+      "id": "fa82b640-180f-4173-b938-7ebb6d5fb1a5",
+      "name": "Send Troubleshooting to UI1",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        656,
+        1472
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {
+    "Start Claims Workflow": [
+      {
+        "json": {
+          "headers": {
+            "connection": "upgrade",
+            "host": "rafael-ai.ru",
+            "x-real-ip": "46.149.75.103",
+            "x-forwarded-for": "46.149.75.103",
+            "x-forwarded-proto": "https",
+            "content-length": "24",
+            "content-type": "application/json",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "action": "start-claim"
+          },
+          "webhookUrl": "https://rafael-ai.ru/webhook/start-claim",
+          "executionMode": "production"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Start Claims Workflow": {
+      "main": [
+        [
+          {
+            "node": "Respond with Resume URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond with Resume URL": {
+      "main": [
+        [
+          {
+            "node": "Wait for Invoice Upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Invoice Upload": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Products Response": {
+      "main": [
+        [
+          {
+            "node": "Send Products to UI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Products to UI": {
+      "main": [
+        [
+          {
+            "node": "Wait for Product Selection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Product Selection": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Support Response": {
+      "main": [
+        [
+          {
+            "node": "Send Support Options to UI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Support Options to UI": {
+      "main": [
+        [
+          {
+            "node": "Wait for Issue Description",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Issue Description": {
+      "main": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Troubleshooting Response": {
+      "main": [
+        [
+          {
+            "node": "Send Troubleshooting to UI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Troubleshooting to UI": {
+      "main": [
+        [
+          {
+            "node": "Wait for Email Address",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Email Address": {
+      "main": [
+        [
+          {
+            "node": "Send Summary Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Summary Email": {
+      "main": [
+        [
+          {
+            "node": "Send Troubleshooting to UI1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Format Products Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Format Support Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "Format Troubleshooting Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true,
+    "timezone": "Europe/Moscow",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "a9ce9dee-ff8c-4b21-9cb3-a173afecf346",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ca2c82105a1a1d866b883afabc2bbc6639c839007fb0a08cf863a76f5705256e"
+  },
+  "id": "ZZdOZBYHawc6vaH1",
+  "tags": []
+}
